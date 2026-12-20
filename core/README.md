@@ -4,9 +4,11 @@ Command reference for `core/` and `tools/`. How the pieces fit together is in [`
 
 ## Install
 
+For ChatGPT, Codex and PowerShell use `python -X utf8 plugin/skills/lemo-opuscar/scripts/setup.py` in a checkout or the installed skill's `scripts/setup.py`. The preflight resolves the library locally. Use `init` only to fetch a missing standalone library, `deps [voice] [music]` for packages and `run node …` or `run python …` for tools. See TECHNIQUE.md §1 for native paths and commands. Use `python tools/fetch.py` with the same arguments as the shell entry point.
+
 | Command | What it does |
 |---|---|
-| `sh plugin/skills/lemo-opuscar/scripts/setup.sh` | find, clone or update the library; prints `LIB=<path>` |
+| `sh plugin/skills/lemo-opuscar/scripts/setup.sh` | find or clone the library and print `LIB=<path>` |
 | `… setup.sh deps` | core tier: npm packages, headless browser, `.venv` from `requirements.txt` |
 | `… setup.sh deps voice` | adds `requirements-voice.txt` (kokoro-onnx, edge-tts, faster-whisper) and the Kokoro model |
 | `… setup.sh deps music` | adds `requirements-music.txt` (numba, for `pluck.py`; `sampler.py` needs only the core) |
@@ -37,6 +39,7 @@ The viewport is 1920×1080 at device scale 1, or `--size WxH`. `--q 'k=v&…'` r
 | `node core/render/readcheck.mjs <demo> [--step 0.04] [--latin-cps 15] [--cjk-cps 4.5] [--pad 1.5] [--min 1.5]` | reading-time check (below) |
 | `.venv/bin/python core/render/sheet.py out.jpg img… [--cols 4] [--w 480]` | contact sheet |
 | `.venv/bin/python core/render/srt.py cues.json out.srt` | subtitles from `[{t0, t1, text}]` |
+| `python core/render/mux.py video.mp4 mix.wav out.mp4 [fps=24] [grain=2]` | native mux and mastering on Windows, macOS or Linux |
 | `sh core/render/mux.sh video.mp4 mix.wav out.mp4 [fps=24] [grain=2]` | mux and master (below) |
 
 All four page tools take `--size WxH` (default `1920x1080`, even numbers) and `--q 'k=v'`.
@@ -67,23 +70,31 @@ All four page tools take `--size WxH` (default `1920x1080`, even numbers) and `-
 
 ## Image generation
 
-The styles marked ✦ in the style list (`"needs": ["image-generation"]` in their `style.json`) draw their characters, props or panels with an image generator. The library has none of its own: the user brings one.
+Styles marked ✦ (`"needs": ["image-generation"]` in `style.json`) need artwork for their characters, props or panels. Follow the style's requirements for reference sheets, sizes and filenames. Tell the user how many images and what each depicts before generating. Prompts and references go to the selected image service.
+
+**ChatGPT or Codex with a built-in image tool.** Prefer the current session's tool when it can return the artwork to the project. A failed CLI check does not rule out this route. Run from the library root with its Python interpreter (`.venv/Scripts/python.exe` on Windows).
+
+1. Prepare the shot with `python core/image/gen_image.py "<prompt>" --prepare --target "<project>/gen/hero.png" --aspect 16:9`. Add `--ref "<sheet>"` for each reference in order. For an edit, add `--edit` and put the image to edit first.
+2. Read the JSON. Pass only `request` to the host's `image_gen`, adapting the prompt and ordered reference paths to the tool's actual inputs. Inspect local references first. Keep `target` and `aspect` for the next step. The Python script does not call the host tool.
+3. Use the returned local file with `python core/image/gen_image.py --accept "<result-file>" --target "<project>/gen/hero.png" --aspect 16:9`. Repeat the same `--ref` arguments. For a result returned as bytes or an image data URL, pass it via stdin with `--accept -` or save it in a temporary file. Keep encoded data out of chat and command arguments. If the tool only displays an image, arrange a file handoff before proceeding.
+
+`--accept` uses Pillow from the core tier. It verifies the file can be decoded as PNG, JPEG or WebP, the extension matches, the aspect is within 5% and the bytes differ from each reference. It copies the original bytes to a new file, or validates an image already at the target when both paths are the same. Exit 2 means unusable image, 3 wrong aspect and 4 setup or destination error. Check the actual drawing before using it.
+
+**Local Codex CLI.** Use this route when the user has chosen the CLI or the host lacks an image tool and the CLI is available.
 
 | Command | What it does |
 |---|---|
 | `python3 core/image/gen_image.py --check` | is the Codex CLI installed and signed in? Exit 0 if so, 4 if not, with a different message for "not installed" and "not signed in". The first real image confirms that the account can generate images |
 | `python3 core/image/gen_image.py "<prompt>" --aspect 16:9 --out "<project>/gen" --name <base> [--ref <image> …] [--edit]` | one image through `codex exec` (read-only sandbox, its built-in `image_gen`) → `<project>/gen/<base>_<date-time>.png`, path printed. `--ref` attaches a reference sheet (repeatable); `--edit` changes the first `--ref` and keeps the rest of it. A wrong aspect is retried, then kept as `…_wrongaspect.png`. Exit 2 no image, 3 wrong aspect, 4 setup (no Codex, a missing reference, a bad argument) |
 
-- **Codex CLI**: installed, and signed in (`codex login`) to an account that can generate images. A failed generation prints Codex's own error (no credits, no access).
-- **Another image tool** (an image API or app, or the user's own drawings): the style's `STYLE.md` gives the prompts, sizes and file names; the user makes the images there and saves them under those names.
-- **Neither**: a film in that style cannot start. Say so in the brief and offer other styles that fit the topic; never draw stand-in characters in code.
-- Prompts and reference images go to the image service the user chose. Before generating, tell the user how many images and of what.
+**Other image tools or supplied artwork.** Give the user the prepared prompts, sizes and filenames. Use `--accept` on the returned files. If no route can supply the required art, offer other styles that fit the topic in the brief. Never draw stand-in characters in code.
 
 ## Environment variables
 
 | Variable | Meaning |
 |---|---|
-| `LEMO_OPUSCAR_HOME` | where `setup.sh` keeps the library (default `~/lemo-opuscar`) |
+| `LEMO_OPUSCAR_HOME` | checkout or cache directory (default `.lemo-opuscar/` under the starting workspace when outside a checkout) |
+| `LEMO_OPUSCAR_REPO` | optional Git source for standalone `init` (default `https://github.com/Liccsu/lemo-opuscar.git`) |
 | `PLAYWRIGHT_CHROME` | a Chrome / headless-shell executable instead of Playwright's |
 | `LEMO_ANGLE` | WebGL backend (default `metal` on macOS; `default` passes none). A virtualised adapter (most cloud VMs and CI runners) creates the demo's context and then drops it, so WebGL styles draw nothing: `LEMO_ANGLE=swiftshader` asks for software rendering up front and renders them, slowly |
 | `RENDER_SLOTS` | optional; limits concurrent full renders across processes |
@@ -98,7 +109,7 @@ The styles marked ✦ in the style list (`"needs": ["image-generation"]` in thei
 |---|---|---|---|
 | render tools | done | page error, a lost WebGL context (blank frames), missing required file, ffmpeg failure | usage, no `index.html`, `--out` already being written |
 | `readcheck.mjs` | all texts long enough | some too short or never fully visible | could not check (no `TEXTS`) |
-| `mux.sh` | film written | any failure | – |
+| `mux.sh`, `mux.py` | film written | any failure | – |
 | `tts.py`, `srt.py` | done | bad input, missing model, path too long | usage |
 | `tts_zh.py` | done | bad input | network unreachable |
 | `asr_check.py` | all lines pass | mismatches | model failed to load |

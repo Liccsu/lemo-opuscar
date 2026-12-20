@@ -14,10 +14,8 @@
 
 </div>
 
-> [!IMPORTANT]
-> **这一版经 Claude Fable 5.2 审计和改进。**
->
-> **本插件为 Claude 专用。** Claude Fable、Opus、Sonnet 都能用，推理强度（effort）建议选 **high**（在 Claude Code 里输入 `/effort high`）。其他模型适配度不高，请谨慎使用。
+> [!NOTE]
+> **ChatGPT / Codex 适配版** · [Liccsu 维护的 fork](https://github.com/Liccsu/lemo-opuscar)，基于 [Lemomo（LemoLab）的 Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar)。沿用全部风格和原版画廊，新增 OpenAI 插件打包、宿主生图和免 Bash 工作流。原版文档经改编，按 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) 许可。[安装与验证](#安装)
 
 ## 🆕 最新
 
@@ -43,48 +41,38 @@
 
 ### 安装
 
-**装成 skill（推荐）。** 在终端里：
+**在当前项目里用 Codex 时**，打开这份仓库，直接说「按 AGENTS.md，用工程蓝图风格做一支 30 秒的中文离心机原理解说片」。工程放在 `films/<名字>/`。要在其他项目中使用或导入 ChatGPT，在完整的 Git 工作副本根目录运行以下命令。Windows 用 `python`，macOS/Linux 可换成 `python3`。
 
 ```sh
-claude plugin marketplace add lemomo-ai/lemo-opuscar
-claude plugin install lemo-opuscar@lemolab
+python -X utf8 tools/openai.py
 ```
 
-之后在任何目录都能用。第一次使用时，它会把指南、工具和风格提示词下载到 `~/lemo-opuscar`，所有片子共用这一份；每支片子的工程，从源码到成片，都放在你发起时所在的文件夹里。其他 agent 可以把 [`plugin/skills/lemo-opuscar/`](plugin/skills/lemo-opuscar/) 复制到它们的 skills 目录。
+| 使用场景 | 操作 |
+|---|---|
+| ChatGPT | 若网页端「插件」提供「添加 ZIP 文件」，选择 `.release/openai/lemo-opuscar.zip`。安装后在新对话中输入 `@` 选择 Lemo-Opuscar。上传权限取决于账户和工作区设置。 |
+| Codex CLI | 运行 `codex plugin marketplace add "<打包输出的 Codex marketplace 绝对路径>"`，在 `/plugins` 里选择 Lemo-Opuscar 安装。 |
+| Codex CLI / IDE 独立技能 | 将输出的 `Standalone skill` 整个目录复制为项目的 `.agents/skills/lemo-opuscar/` 或用户的 `~/.agents/skills/lemo-opuscar/`。在新会话用 `$lemo-opuscar` 调用。选择一种安装方式即可。 |
 
-**或者 clone 仓库。** 片子做到仓库里的 `films/<名字>/`。
+打包只用 Python 标准库和 Git。插件带有风格说明、导演指南、示例制作笔记、纪实素材工具和制作代码。查风格无需联网。完整示例源码、海报、依赖、语音模型和采样包保留在插件外。只有具备文件读写、运行命令和所需依赖的环境才能渲染 MP4。受限会话可以先完成选风格、脚本、分镜或工程源码。
+
+在仓库根目录运行第一条命令**检查渲染环境**，运行第二条安装核心依赖。生成影片时，首次安装会访问 npm、PyPI 和 Playwright 下载源。可用 `PLAYWRIGHT_CHROME` 指定已有的 Chromium 可执行文件。
 
 ```sh
-git clone https://github.com/lemomo-ai/lemo-opuscar.git
-cd lemo-opuscar
-claude
+python -X utf8 plugin/skills/lemo-opuscar/scripts/setup.py
+python -X utf8 plugin/skills/lemo-opuscar/scripts/setup.py deps
 ```
+
+需要旁白或拨弦合成时分别追加 `voice` 或 `music`。Windows 可以直接在 PowerShell 里运行。详见 [TECHNIQUE.md](TECHNIQUE.md) 和 [工具命令](core/README.md)。原 Claude Code 入口保留在 `plugin/`。
 
 ### 更新和卸载
 
-更新，然后重启 Claude Code（`~/lemo-opuscar` 里的库会在下一次做片时自动更新）：
+在本地更新 fork 后重新打包，重新导入插件或替换自己安装的独立技能目录。按上表使用的方式卸载。工作目录里的 `.lemo-opuscar/` 是分版本缓存，个人风格和影片单独保存。仅复制轻量技能源码时，在工作区运行其 `scripts/setup.py init` 才会下载缺失的库，默认指向本 fork 的 `main`。可设置 `LEMO_OPUSCAR_HOME` 指向本地副本。安装脚本不会重置已有仓库。
 
-```sh
-claude plugin marketplace update lemolab && claude plugin update lemo-opuscar@lemolab
-```
-
-想让它自动更新：在 Claude Code 里输入 `/plugin`，进 **Marketplaces**，选 **lemolab**，点 **Enable auto-update**（lemolab 这类第三方 marketplace 默认不自动更新，要自己打开）。
-
-用 clone 的：`git pull`，然后跑一次 `sh plugin/skills/lemo-opuscar/scripts/setup.sh deps`（只更新有变化的核心包；装过配音或音乐包的，改跑 `… deps voice music`）。
-
-更新后照常说要做什么片；想把风格改成自己的，看[下面](#改成你自己的风格)。
-
-卸载，然后删除 `~/lemo-opuscar`：
-
-```sh
-claude plugin uninstall lemo-opuscar@lemolab
-```
-
-你自己的风格存在 `~/lemo-my-styles/`，更新和卸载都不会删；不要了就自己删掉这个文件夹。一直卡住就[提个 issue](https://github.com/lemomo-ai/lemo-opuscar/issues)。
+[OpenAI 技能文档](https://developers.openai.com/codex/skills/) · [插件安装说明](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) · [反馈问题](https://github.com/Liccsu/lemo-opuscar/issues)
 
 ### 接下来会发生什么
 
-还没想好也没关系：装成 skill 的，输入 `/lemo-opuscar:lemo-opuscar` 直接启动。它先问你用什么语言，再问这次想做什么：用库里的风格做片、[把风格改成你自己的](#改成你自己的风格)，或者用你存过的风格。
+还没想好也没关系：装成 skill 的，在 ChatGPT 里用 `@` 选中技能，或在 Codex 里输入 `$lemo-opuscar`。它先问你用什么语言，再问这次想做什么：用库里的风格做片、[把风格改成你自己的](#改成你自己的风格)，或者用你存过的风格。
 
 它开工前只问你一次：主题里它定不了的事；你有没有自己的**配音、音乐或其他素材**；要不要先看**分镜故事板**（要看的话，它会停一次，给你看用真实风格画出来的关键镜头；不看就直接做完成片）。
 
@@ -101,8 +89,8 @@ claude plugin uninstall lemo-opuscar@lemolab
 ### 开始之前
 
 - 一支片子 agent 大约要做 30–60 分钟，token 用量不小。
-- 需要 Node 20+、ffmpeg 7+ 和 Python 3.11+（或 [uv](https://docs.astral.sh/uv/)），其余由 agent 安装。Ubuntu 24.04 自带的 ffmpeg 是 6.1，版本太旧，请换成[静态版](https://johnvansickle.com/ffmpeg/)。
-- 有三个风格的人物要用生图工具画，需要你自己提供（黑白漫画分格、文字闪切、搞笑历史卡通，在[风格清单](styles/README.md)里标 ✦）：登录了能生图账号的 [Codex CLI](https://github.com/openai/codex)，或者你手上别的生图工具。没有的话这三个风格没法开始；其余风格都用不到。
+- 需要 Node 20+、npm、FFmpeg 和 ffprobe 7+、Python 3.11+（配音用 3.11–3.13）。也可用 [uv](https://docs.astral.sh/uv/) 提供 Python。Ubuntu 24.04 自带的 ffmpeg 是 6.1，版本太旧，请换成[静态版](https://johnvansickle.com/ffmpeg/)。
+- 三个风格的人物要用生图工具画（黑白漫画分格、文字闪切、搞笑历史卡通，在[风格清单](styles/README.md)里标 ✦）：能返回图片文件的会话内生图工具、登录了能生图账号的 [Codex CLI](https://github.com/openai/codex)，或者你手上别的生图工具。没有的话这三个风格没法开始；其余风格都用不到。
 - 默认输出 1920×1080、24 fps（有些风格自带帧率，比如 30 fps），其他尺寸可以指定。
 
 ## 改成你自己的风格
@@ -120,7 +108,7 @@ claude plugin uninstall lemo-opuscar@lemolab
 
 > 从空白开始，做一个黑板粉笔画的风格，暖一点、慢一点。
 
-改库里的风格，它会列出全部风格和画廊链接，你打字说改哪一个。从空白开始，就用你自己的话描述想要的样子，也可以给一张喜欢的图或一支片；Claude 从库里挑一个最接近的风格当技法底子，说清楚为什么选它，你点头或者换一个。接下来五步：
+改库里的风格，它会列出全部风格和画廊链接，你打字说改哪一个。从空白开始，就用你自己的话描述想要的样子，也可以给一张喜欢的图或一支片；agent 从库里挑一个最接近的风格当技法底子，说清楚为什么选它，你点头或者换一个。接下来五步：
 
 1. **一个问题一个问题定方案。** 拿来做什么（做什么片、发在哪个平台，竖屏就用 1080×1920 或 1080×1440；有没有品牌色、logo、字体或固定角色），想改哪里、往哪个方向改，最后起名字。改库里的风格时，它先把风格分成三组讲给你听：**放心改**（配色、字体、动作快慢、声音、标志镜头）、**一改就变味**（材质和画法、配色的逻辑、镜头语法）、**不能改**（风格的本质，改了就是另一个风格）。每个问题都带几个选项，推荐的排第一，附上理由。说得模糊也行，比如「高级一点」「活泼一点」，它会翻译成具体的改法让你挑。嫌慢就选每题最后的「自由对话」，直接聊；随时说「你定」，剩下的它按推荐填好。改库里风格时一轮最多改五处；全部用代码画，不用生图。
 2. **看汇总，点头。** 每一项改前是什么、改后是什么、代价是什么，你点头了它才写下来。
@@ -128,7 +116,7 @@ claude plugin uninstall lemo-opuscar@lemolab
 4. **一支 15–30 秒的 demo 片。** 每一处改动都在画面里出现，配音乐和音效。它自己检查、修一轮再交给你。
 5. **满意了再固化。** 它问你：固化、再改一轮，还是先不固化。你点头之前，一切都只在这次的项目文件夹里。
 
-固化以后，风格存在 `~/lemo-my-styles/<名字>/`，和库里的风格同一个结构：风格说明、改了什么、demo 片和它的源码，以后做片能接着用这些技法。之后像用库里的风格一样叫它的名字：“用我的**夜浮世绘**风格做一支 30 秒的片子，讲……”；挑风格时，你自己的风格排在最前面。库更新、重装 skill 都不会动它们；底子风格以后更新了，它会提一句，问你要不要把有用的修复同步过来。Claude 照着 [`MY-STYLES.md`](MY-STYLES.md) 一步步做。
+固化以后，风格存在 `~/lemo-my-styles/<名字>/`，和库里的风格同一个结构：风格说明、改了什么、demo 片和它的源码，以后做片能接着用这些技法。之后像用库里的风格一样叫它的名字：“用我的**夜浮世绘**风格做一支 30 秒的片子，讲……”；挑风格时，你自己的风格排在最前面。库更新、重装 skill 都不会动它们；底子风格以后更新了，它会提一句，问你要不要把有用的修复同步过来。agent 照着 [`MY-STYLES.md`](MY-STYLES.md) 一步步做。
 
 ## 风格
 

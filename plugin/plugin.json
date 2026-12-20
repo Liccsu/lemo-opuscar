@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "lemo-opuscar",
+  "version": "2.0.0",
+  "description": "Direct, score and render short films in code with the Lemo-Opuscar style library.",
+  "author": { "name": "Lemomo (LemoLab)", "url": "https://github.com/lemomo-ai/lemo-opuscar" },
+  "repository": "https://github.com/Liccsu/lemo-opuscar",
+  "homepage": "https://github.com/Liccsu/lemo-opuscar",
+  "license": "MIT AND CC-BY-NC-4.0 AND OFL-1.1 AND CC0-1.0",
+  "keywords": ["film", "animation", "video", "storyboard"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Lemo-Opuscar",
+        "shortDescription": "Direct and render original short films in code",
+        "developerName": "Liccsu · based on LemoLab",
+        "category": "Productivity",
+        "defaultPrompt": [
+          "用工程蓝图风格做一支 30 秒的中文短片，讲离心机的工作原理。",
+          "Help me choose a style for a short film about night trains."
+        ]
+      }
+    }
+  }
+}

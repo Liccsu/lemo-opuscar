@@ -17,9 +17,14 @@ This repository is a library of film styles. Each style has a `styles/<slug>/STY
 
 ## Start
 
+For film and style requests in ChatGPT or Codex, use the workflow below. For software maintenance, testing or packaging, work on the requested files directly. No film brief or treatment is needed for repository work.
+
+- Use the host's question control when available (`request_user_input` in supported Codex modes, or a question form in ChatGPT). If unavailable, ask in chat and wait. Keep free-text answers possible. Never assume a tool exists based on its name in these guides.
+- A packaged skill may expose its files as resources only. Read relative to `references/library/` there. When execution is unavailable, deliver the requested planning or source work within those limits and state what remains unrendered.
+
 - **Their own styles first.** If `~/lemo-my-styles/README.md` exists, read it: it lists every style the user has saved, wherever it's kept, and their own styles ([`MY-STYLES.md`](MY-STYLES.md)) count like library styles. When they name a style, look there first, then in the library.
-- **Their language.** Talk to them in the language they write in. When they started the skill without writing anything, your first question is always the language, even when their settings, memory or earlier messages suggest one: the `AskUserQuestion` tool, a question of its own headed "Language 语言" with two options, 中文 and English (the tool adds Other, where they type any other language). Use it from then on, and as the film's default language.
-- **No request yet** (they only started the skill, or said hello): offer the ways in with one question, using the `AskUserQuestion` tool, in their language, with the first as the recommended one:
+- **Their language.** Talk to them in the language they write in. When they started the skill without writing anything, your first question is always the language, even when their settings, memory or earlier messages suggest one: ask a question of its own headed "Language 语言" with two options, 中文 and English (allow users to type any other language). Use it from then on, and as the film's default language.
+- **No request yet** (they only started the skill, or said hello): offer the ways in with one question, in their language, with the first as the recommended one:
   1. a film in a library style (**Finding the style**);
   2. change a library style and keep it as their own ([`MY-STYLES.md`](MY-STYLES.md));
   3. make their own style from a blank page ([`MY-STYLES.md`](MY-STYLES.md));
@@ -44,7 +49,7 @@ If the user hasn't picked a style:
 - If they have their own styles, list those first, under "My styles" (in their language).
 - Show them the full list below in the chat, in the user's language only: English names (and English category names) for someone writing in English, Chinese names for someone writing in Chinese. Don't drop, merge or rename anything.
 - Link the gallery, where every style has its demo film: https://lemomo-ai.github.io/lemo-opuscar/
-- Then ask them to type the name. The list goes in your own message (a command's output isn't shown to them), and the question is plain text, not `AskUserQuestion`: its few options would hide the rest of the list.
+- Then ask them to type the name. The list goes in your own message (a command's output isn't shown to them), and ask in plain text so every style stays visible.
 
 <!-- style-list:start -->
 All 99 styles · 全部风格:
@@ -75,10 +80,10 @@ All 99 styles · 全部风格:
    - whether they have material of their own: a voice recording or a preferred voice, music, photos, logos, fonts, and for a style built from real material, their own data or scans;
    - the film's language, if it isn't obvious (default: the language they write in or chose, for voice and subtitles);
    - whether they want to review a storyboard first (default: no);
-   - anything missing on their machine: before you ask, run `sh plugin/skills/lemo-opuscar/scripts/setup.sh` from the library root (no arguments: it takes seconds and lists every missing system tool at once) and include what it reports. Start `… setup.sh deps` (core only) in the background, if it isn't already running: it takes a few minutes the first time. Add the voice and music tiers later, only if the film needs them (TECHNIQUE.md §1);
+   - missing system tools reported by the preflight. In a checkout run `python -X utf8 plugin/skills/lemo-opuscar/scripts/setup.py` (use `python3` on macOS/Linux) or `sh plugin/skills/lemo-opuscar/scripts/setup.sh`. In skill mode use its own setup command. Start `deps` for the core tier in the background if possible, once per library. Wait for completion before rendering. Add voice or music only if needed (TECHNIQUE.md §1). For online narration explain where the script goes and confirm the user's choice in this brief.
    - for a style marked ✦, how they will make the images, but only when the image check below fails.
 
-   **A style marked ✦ draws with an image generator** (its `style.json` says `"needs": ["image-generation"]`). Run `python3 core/image/gen_image.py --check` from the library root before you write the questions, next to `setup.sh`. If it fails, put its reason and the question in the same message: what will they make the images with instead (another image API or app, or their own drawings; you give them the prompts and the file names)? With no image generator at all, tell them plainly that a film in this style can't start, and offer two or three other styles that fit their topic. Never draw the characters in code as a stand-in.
+   **A style marked ✦ needs artwork** (`"needs": ["image-generation"]` in `style.json`). Check the current session for an image tool that can provide usable files. Use the host workflow in `core/README.md` when available. Only the CLI route needs `python core/image/gen_image.py --check`. If neither route works, ask in this brief about another tool or their own artwork and offer prompts and filenames. If no source is available, explain why production cannot start in that style and suggest two or three suitable alternatives. Never substitute code-drawn characters.
 
    Skip what their request already answers. Wait for the reply, fill every other gap with a sensible default, sum up the brief in a few lines and start. Don't come back with more questions.
 2. **Treatment.** Write `TREATMENT.md` in the project folder (DIRECTOR.md §4), before you open the demo (an Edit & Documentary style gathers its material first: **Treatment first** above).
@@ -92,6 +97,6 @@ Report progress in the user's language. If a step fails, read the error, fix the
 ## Where things go
 
 - The film's project folder is `films/<name>/` in a clone (ignored by git), or `<name>/` in the user's folder in skill mode (see the skill's `SKILL.md`). Wherever a guide says `films/<name>/`, read "the project folder". Work only there, unless the user asks you to work in their own project.
-- Run `node core/…` and `sh tools/…` from the library root (`$LIB` in skill mode).
+- Run `node core/…` and `python tools/fetch.py` (or `sh tools/fetch.sh`) from the library root (`$LIB` in skill mode).
 - `core/` has ready-made tools (rendering, TTS, speech check, sampler, sfx, mux). Use them or your own stack, but don't edit `core/` or `styles/` for a user's film.
 - Never kill processes you didn't start. Don't leave background processes running.

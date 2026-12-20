@@ -79,6 +79,14 @@ Don't push before the upload has finished, and don't commit `tools/assets.json` 
 
 Back up first (old versions move out of the repository, not into git). Re-render, replace `<slug>.mp4`, and run `sh tools/publish.sh`: it re-uploads the film and refreshes its web cut.
 
+## ChatGPT and Codex
+
+Build with `python -X utf8 tools/openai.py` from a full checkout. Use `python3` on Unix. Keep the version in `plugin/plugin.json` in sync with `package.json`. The build validates style slugs against the bilingual index, packages the guides and production tools, and prints paths for ChatGPT import, a local Codex marketplace and standalone skill installation. The marketplace directory is versioned by content. Rebuild after edits and select the new path. Keep the local marketplace in place while it is configured in Codex.
+
+Run `python -X utf8 -m unittest discover -s tests -v` with Pillow installed. The mux tests need FFmpeg and ffprobe 7+ on PATH. The browser test uses the installed Playwright core and Chromium from `setup.py deps`. Set `PLAYWRIGHT_CHROME` to use an existing executable and `LEMO_TEST_PLAYWRIGHT_CORE` to test against another local driver. The test renders a two-second project from the unpacked plugin and checks each frame and both streams. The image tests use local fixtures.
+
+The allowlist in `tools/openai.py` includes the documentary material helpers. Update it when a new style introduces a required research tool. The source of the skill is `plugin/skills/lemo-opuscar/`. The separate Claude directory build below has its own entry and setup.
+
 ## Directory edition
 
 The Claude plugin directory lists a self-contained build of the plugin, on the orphan branch `directory` (the submission tracks that branch; `main` stays what visitors see). It carries the guides, every `STYLE.md` / `style.json` / `DEMO.md`, `core/` (without the Poly Haven models, which only demo code uses) and its own `README.md`, `SECURITY.md` and `SKILL.md`: nothing is cloned or fetched to tell the agent what to do, there are no demo sources, and Chinese edge-tts narration is used only with the user's consent. The sources of the plugin-only files are in `tools/directory/`; the build and its checks (file sizes, personal info) are in `tools/directory.py`.

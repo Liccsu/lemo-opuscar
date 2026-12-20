@@ -16,10 +16,8 @@
 
 </div>
 
-> [!IMPORTANT]
-> **This release was audited and improved with Claude Fable 5.2.**
->
-> **Built for Claude.** Claude Fable, Opus and Sonnet all work; set effort to **high** (in Claude Code, type `/effort high`). Other models may not reproduce the styles well, so use them with care.
+> [!NOTE]
+> **ChatGPT / Codex edition** · [Liccsu’s fork](https://github.com/Liccsu/lemo-opuscar) of [Lemo-Opuscar by Lemomo (LemoLab)](https://github.com/lemomo-ai/lemo-opuscar). This fork adds plugin packaging, host image tools and native Windows commands. Original styles and gallery retained. Adapted docs under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). [Install and verify](#install)
 
 ## 🆕 New
 
@@ -45,48 +43,38 @@ Name the style in English or Chinese, or by its folder; the [style index](styles
 
 ### Install
 
-**The skill (recommended).** In your terminal:
+**In this checkout**, open Codex and ask it to follow `AGENTS.md` to direct a film. Projects go in `films/<name>/`. For use in ChatGPT or other projects, build from a full Git checkout with Python 3.11+ and Git. Substitute `python` for `python3` in PowerShell.
 
 ```sh
-claude plugin marketplace add lemomo-ai/lemo-opuscar
-claude plugin install lemo-opuscar@lemolab
+python3 -X utf8 tools/openai.py
 ```
 
-Then use it from any folder. On first use it downloads the guides, tools and style prompts to `~/lemo-opuscar`, shared by all your films; each film's project, from source to finished video, goes in the folder you started from. For other agents, copy [`plugin/skills/lemo-opuscar/`](plugin/skills/lemo-opuscar/) into their skills folder.
+| Host | Installation |
+|---|---|
+| ChatGPT | Where available, use Plugins → Add ZIP file on the web and select `.release/openai/lemo-opuscar.zip`. Choose Lemo-Opuscar with `@` in a new conversation. Upload permissions depend on account and workspace settings. |
+| Codex CLI | Run `codex plugin marketplace add "<absolute Codex marketplace path printed by the builder>"`, then install Lemo-Opuscar in `/plugins`. |
+| Codex CLI or IDE, standalone | Copy the printed `Standalone skill` folder to `.agents/skills/lemo-opuscar/` in a project or `~/.agents/skills/lemo-opuscar/` for your user. Mention `$lemo-opuscar` in a new session. Choose just one installation method. |
 
-**Or clone the repo.** Films go into `films/<name>/` inside it.
+The plugin includes style guides, production tools, demo notes and documentary research helpers. Browsing works offline. Full demo sources, posters, dependencies, models and samples stay outside the package. MP4 rendering requires a writable workspace, command execution and the runtime dependencies. On limited surfaces use the skill for style selection, scripts, shot planning and source preparation.
+
+**Check rendering tools** with the first command and install the core tier with the second. The first install uses npm, PyPI and the Playwright browser download. Set `PLAYWRIGHT_CHROME` to an existing Chromium executable to skip the browser download.
 
 ```sh
-git clone https://github.com/lemomo-ai/lemo-opuscar.git
-cd lemo-opuscar
-claude
+python3 -X utf8 plugin/skills/lemo-opuscar/scripts/setup.py
+python3 -X utf8 plugin/skills/lemo-opuscar/scripts/setup.py deps
 ```
+
+Append `voice` for narration or `music` for plucked-string synthesis. See [TECHNIQUE.md](TECHNIQUE.md) and [tool commands](core/README.md). The Claude Code entry point remains under `plugin/`.
 
 ### Update or uninstall
 
-Update, then restart Claude Code (the library in `~/lemo-opuscar` updates itself on the next film):
+Update your checkout and rebuild, then reimport the package or replace your standalone skill copy. Uninstall through the same host. The versioned `.lemo-opuscar/` cache in the starting workspace is separate from projects and personal styles. For a lightweight source-only skill, run its `scripts/setup.py init` to fetch a missing library from this fork's `main` branch or set `LEMO_OPUSCAR_HOME` to an existing checkout. Setup never resets an existing clone.
 
-```sh
-claude plugin marketplace update lemolab && claude plugin update lemo-opuscar@lemolab
-```
-
-To have it update by itself: in Claude Code, type `/plugin`, open **Marketplaces**, pick **lemolab** and choose **Enable auto-update** (third-party marketplaces such as lemolab don't update automatically until you turn this on).
-
-From a clone: `git pull`, then run `sh plugin/skills/lemo-opuscar/scripts/setup.sh deps` once (it updates only the core packages that changed; if you installed the voice or music packages, run `… deps voice music` instead).
-
-After an update, ask for a film as usual; to make a style your own, see [below](#make-a-style-your-own).
-
-Uninstall, then delete `~/lemo-opuscar`:
-
-```sh
-claude plugin uninstall lemo-opuscar@lemolab
-```
-
-Your own styles in `~/lemo-my-styles/` stay through updates and uninstalls; delete that folder yourself if you don't want them. If a step stays stuck, [open an issue](https://github.com/lemomo-ai/lemo-opuscar/issues).
+[OpenAI skills](https://developers.openai.com/codex/skills/) · [Plugin installation](https://help.openai.com/en/articles/20001256-plugins-in-chatgpt) · [Report a problem](https://github.com/Liccsu/lemo-opuscar/issues)
 
 ### What happens next
 
-Not sure yet? With the skill installed, type `/lemo-opuscar:lemo-opuscar` and nothing else. It asks which language to use, then what you'd like to do: a film in a library style, [make a style your own](#make-a-style-your-own), or a film in a style you've saved.
+Not sure yet? With the skill installed, select it with `@` in ChatGPT or type `$lemo-opuscar` in Codex. It asks which language to use, then what you'd like to do: a film in a library style, [make a style your own](#make-a-style-your-own), or a film in a style you've saved.
 
 It asks you once, up front: anything it can't decide about your topic; whether you have your own **voice, music or other material**; whether you want to see a **storyboard** first (say yes and it stops once to show you the key shots in the real style; otherwise it goes straight to the finished film).
 
@@ -103,8 +91,8 @@ Every film is directed, drawn, scored and mixed by the agent writing code: 🎨 
 ### Before you start
 
 - A film takes an agent about 30–60 minutes and a fair amount of tokens.
-- You need Node 20+, ffmpeg 7+ and Python 3.11+ (or [uv](https://docs.astral.sh/uv/)); the agent installs the rest. Ubuntu 24.04 ships ffmpeg 6.1, which is too old: use a [static build](https://johnvansickle.com/ffmpeg/).
-- Three styles draw their characters with an image generator you bring (Manga Panels, Text Flash Cuts, Comic History Cartoon; marked ✦ in [the style list](styles/README.md)): the [Codex CLI](https://github.com/openai/codex) signed in to an account that can generate images, or another image tool you have. Without one, those three can't start; every other style works without it.
+- You need Node 20+, npm, FFmpeg and ffprobe 7+, and Python 3.11+ (3.11–3.13 for speech) (or [uv](https://docs.astral.sh/uv/)); the agent installs the rest. Ubuntu 24.04 ships ffmpeg 6.1, which is too old: use a [static build](https://johnvansickle.com/ffmpeg/).
+- Three styles draw their characters with an image generator (Manga Panels, Text Flash Cuts, Comic History Cartoon; marked ✦ in [the style list](styles/README.md)): a built-in tool that returns files, the [Codex CLI](https://github.com/openai/codex) signed in to an account that can generate images, or another image tool you have. Without one, those three can't start; every other style works without it.
 - Default output 1920×1080 at 24 fps (some styles set their own frame rate, such as 30 fps); other sizes on request.
 
 ## Make a style your own
@@ -122,7 +110,7 @@ Pick it after starting the skill, or say it in one line:
 
 > Start from a blank page: a chalk-on-blackboard style, warm and slow.
 
-To change a library style, it lists every style with the gallery link and you type the one to change. From a blank page, describe the look in your own words, or share a picture or a film you like; Claude picks the closest library style as the technique base, tells you why, and you agree or pick another. Then five steps:
+To change a library style, it lists every style with the gallery link and you type the one to change. From a blank page, describe the look in your own words, or share a picture or a film you like; the agent picks the closest library style as the technique base, tells you why, and you agree or pick another. Then five steps:
 
 1. **Plan it one question at a time.** What it's for (kinds of film; the platform, as vertical feeds want 1080×1920 or 1080×1440; brand colours, logo, fonts or recurring characters), what to change and which way, and last, a name. A library style is first sorted into **safe to change** (palette, type, pace, sound, signature moves), **changes its character** (materials and rendering, the colour logic, camera grammar) and **can't change** (the style's essence: change that and it's a different style). Each question has a few options, the recommended one first with the reason. Vague is fine: "more premium" or "livelier" becomes concrete changes to pick from. Choose "free conversation" to just talk it through, or say "you decide" at any point. At most five changes a round when changing a library style; everything is drawn in code, no image generation.
 2. **Review the summary**: each part before, after and what it costs. Nothing is written until you agree.
@@ -130,7 +118,7 @@ To change a library style, it lists every style with the gallery link and you ty
 4. **A 15–30 second demo film**, every change on screen, with music and sound effects. It checks the film and fixes it once before handing it over.
 5. **Keep it when you're happy**: keep it as my style, another round, or not now. Until you say yes, everything stays in that project's folder.
 
-A kept style lives in `~/lemo-my-styles/<name>/`, shaped like a library style (the style prompt, what changed, the demo film and its source), so later films can reuse the techniques. Name it like any other style: *"Make a 30-second film in my **Night Ukiyo-e** style about…"*; when you pick a style, your own are listed first. Library updates and reinstalling never touch them; when the base style is updated later, Claude mentions it once and asks whether to bring the useful fixes into your copy. The steps Claude follows are in [`MY-STYLES.md`](MY-STYLES.md).
+A kept style lives in `~/lemo-my-styles/<name>/`, shaped like a library style (the style prompt, what changed, the demo film and its source), so later films can reuse the techniques. Name it like any other style: *"Make a 30-second film in my **Night Ukiyo-e** style about…"*; when you pick a style, your own are listed first. Library updates and reinstalling never touch them; when the base style is updated later, the agent mentions it once and asks whether to bring the useful fixes into your copy. The steps the agent follows are in [`MY-STYLES.md`](MY-STYLES.md).
 
 ## The styles
 

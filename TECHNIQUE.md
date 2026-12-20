@@ -16,6 +16,23 @@ mix (duck, compress, balance) ──► mux with ffmpeg, two-pass loudnorm −14
 
 System tools, which the user installs: **Node 20+**, **ffmpeg 7+** (6.x under-reports audio length through `loudnorm`, and `mux.sh` then rejects the file as cut off), and **Python 3.11+** or [uv](https://docs.astral.sh/uv/). Developed on macOS (Apple silicon); Linux should work. On Windows, Git Bash (part of Git for Windows) works: run the same `sh` commands there; WSL also works. 3D and shader-heavy styles want a GPU.
 
+### Native setup in ChatGPT and Codex
+
+Use the skill's `scripts/setup.py` by absolute path, or `plugin/skills/lemo-opuscar/scripts/setup.py` in a checkout. Use Python 3.11–3.13 for the voice tier. Run the following from the initial writable workspace. Replace `python` with `python3` on macOS/Linux.
+
+```sh
+python -X utf8 "<skill>/scripts/setup.py"
+python -X utf8 "<skill>/scripts/setup.py" deps
+python -X utf8 "<skill>/scripts/setup.py" run node core/render/still.mjs "<project>" 0
+python -X utf8 "<skill>/scripts/setup.py" run python core/render/mux.py "<project>/out/video.mp4" "<project>/out/mix.wav" "<project>/film.mp4" 24
+```
+
+The preflight prints `LIB`, tool paths and pending package tiers. Keep the same starting directory for every setup call. `run` uses the library as its working directory with detected tools on PATH and the library Python when installed. Give it absolute project paths. For direct calls from `LIB`, use `.venv/Scripts/python.exe` on Windows or `.venv/bin/python` elsewhere. The native equivalents of `sh tools/fetch.sh` and `sh core/render/mux.sh` are `python tools/fetch.py` and `python core/render/mux.py` with the same arguments. If `PLAYWRIGHT_CHROME` points to an existing browser, setup skips the browser download. Use `LEMO_ANGLE=swiftshader` when a cloud GPU drops its WebGL context.
+
+In the bundled edition, read the included demo notes after treatment and use only the included material tools before then. Skip poster comparison and full demo source lookup when absent.
+
+### Tiers
+
 Everything else installs in tiers, from the library root (`$LIB` in skill mode). Install a tier only when the film needs it:
 
 | Command | Adds | Size |
@@ -28,7 +45,7 @@ Everything else installs in tiers, from the library root (`$LIB` in skill mode).
 
 Some styles need packages of their own (a LiDAR reader, a slide-scan decoder, a CAD importer); the style's `STYLE.md` lists them. They are packages, not system tools: install them yourself into a private venv or `node_modules` in the project folder, never into `$LIB/.venv`.
 
-The styles marked ✦ also draw with an image generator, which the library doesn't include and you don't install: the user's own Codex CLI, signed in (`core/image/gen_image.py`), or another image tool they have. Their prompts go to that service (core/README.md, "Image generation").
+For ✦ styles use a built-in image tool with file output, the user's signed-in Codex CLI or their chosen source of artwork. Follow the handoff and validation steps in `core/README.md`, “Image generation”. The chosen service receives the prompts and any reference images.
 
 A synthesized score needs no big download. A sampled one needs the libraries its instruments live in: `sampler.py` downloads the missing ones itself, all at once, when the score is rendered (`LEMO_FETCH=0` turns that off and prints the `fetch.sh` commands instead). Put `"$LIB/.venv/bin/python" core/audio/sampler.py --need <your mix.py>` at the top of a `build.sh`, so they arrive before the long picture render, not after it. A pack needs about twice its size free while it unpacks. Downloads come from npm, PyPI, GitHub Releases and Hugging Face (`HF_ENDPOINT` sets a mirror).
 
@@ -45,6 +62,8 @@ window.TEXTS = (t) => [{id, text, x0, y0, x1, y1}];   // optional: every text vi
 ```
 
 **Paths:** pages reach library files with absolute URLs (`/core/lib.js`, `/node_modules/three/build/three.module.js`); scripts and `build.sh` use `$LIB`. Never `../..`.
+
+For a native `build.py` keep the same sequence and frame rate as below. Resolve the project from `Path(__file__).resolve().parent` and the library from `LIB` or the configured checkout. Use `subprocess.run([...], cwd=lib, check=True)` with argument lists, the detected executables and `core/render/mux.py`. Make sure the user can rerun it from another directory.
 
 A `build.sh` that works in both modes (in skill mode, put `LIB=<path setup.sh printed>` at the top):
 

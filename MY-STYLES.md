@@ -8,6 +8,8 @@ Talk to the user in their language. Write the files in English, like the library
 
 ## Where it lives
 
+If the home directory is temporary or unavailable, use the user's persistent project folder for `lemo-my-styles/` if one is available. Otherwise return an export of the confirmed style and index and explain how to attach it next time. Never claim a style will persist in a temporary session. On hosts without a shell, use `build.py` wherever this guide calls for `build.sh`.
+
 Until the user confirms it (§6), a style is a draft in the demo film's project folder. Confirmed styles live in **`~/lemo-my-styles/`**, outside the library, so library updates and uninstalling never touch them. `~/lemo-my-styles/README.md` lists every style, one row each (English and Chinese name, slug, base, one line on what it is, and the folder when it isn't in `~/lemo-my-styles/`): it's how a later session finds a style by name. If the user wants a style kept in another folder, keep it there and still add its row, with the full path, to `~/lemo-my-styles/README.md`.
 
 Each style has its own folder, `~/lemo-my-styles/<slug>/`, shaped like a library style (`MAINTAINING.md` **Add a style**, without the gallery and the release):
@@ -27,7 +29,7 @@ Never write into `styles/` or edit the library's guides for this. The name and s
 
 ## 1. Where to start
 
-- **Change a library style.** The user names one (see **Finding the style** in `AGENTS.md`). If they haven't, do as **Finding the style** does for a film: the full list of library styles in your message, the gallery link, two or three suggestions on top when you know what they'll use it for, then a plain-text question asking them to type the name (not `AskUserQuestion`). One base only. If they want to mix two, take the one whose §1 *Essence* is closest as the base and take only what they want from the other, as changes (list it in `borrows`).
+- **Change a library style.** The user names one (see **Finding the style** in `AGENTS.md`). If they haven't, do as **Finding the style** does for a film: the full list of library styles in your message, the gallery link, two or three suggestions on top when you know what they'll use it for, then a plain-text question asking them to type the name. One base only. If they want to mix two, take the one whose §1 *Essence* is closest as the base and take only what they want from the other, as changes (list it in `borrows`).
 - **Start from a blank page.** The user describes the look in their own words, or brings a picture or a film they like. Choose one library style as the **technique base** (the closest materials and engine: what the code will build on) and at most two to borrow moves from. Make that the first question: your choice and why in one line each, with the next closest as the other options.
 
 Either way, read the base `STYLE.md` in full before the first question. In this flow you may read the base's `DEMO.md` (and, in skill mode, get its source with `setup.sh demo <slug>`) before any treatment: the style frame needs its techniques. The demo film's story must still differ from the base demo's (DIRECTOR.md §11, *Not the demo again*, compared with the base).
@@ -38,7 +40,7 @@ Interview the user until every section of their `STYLE.md` is decided and they k
 
 **How to ask**
 
-- **One question per message.** Use the `AskUserQuestion` tool: 2–3 options, the one you recommend first and marked (Recommended), each with one line on what it does to the film, and **Free conversation** (in their language) as the last option. Without the tool, a short numbered list with your recommendation, and free conversation as its last line.
+- **One question per message.** Use the host question control (AGENTS.md) with 2–3 options, the one you recommend first and marked (Recommended), each with one line on what it does to the film, and **Free conversation** (in their language) as the last option. Without the tool, a short numbered list with your recommendation, and free conversation as its last line.
 - **Free conversation.** When they pick it, stop asking one by one. Post in the chat a checklist: what's decided, and each open item with your recommendation (when changing a library style, also its group from the table below). They answer in their own words, in any order, several at once, or ask you back. When they aren't sure about an item, give two or three concrete directions for it. Update the checklist each round; when everything is decided, or they say "you decide", go to the summary.
 - Every question has your recommendation and the reason, drawn from the base `STYLE.md` and what the user said, with concrete examples from this style, not generic words.
 - Don't ask what you can look up (the base `STYLE.md`, the library, their files).
@@ -124,7 +126,7 @@ Then save it into `style/`:
 
 ## 6. Keep it
 
-Show the user the demo film: where it is, and each change with the second where it can be seen. Then ask with `AskUserQuestion`:
+Show the user the demo film: where it is, and each change with the second where it can be seen. Then offer these choices and wait for a reply.
 
 1. **Keep it as my style** (Recommended): check that the name and slug are still free, copy `style/` to `~/lemo-my-styles/<slug>/` (or the folder they want), add its row to `~/lemo-my-styles/README.md` (create it if it's missing: a title and a table with one row per style), and tell them where it is and how to use it ("Make a film in my <name> style about…").
 2. **One more round**: change what they ask (§7), then ask again.

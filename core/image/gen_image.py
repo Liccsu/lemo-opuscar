@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-"""Generate one image with the Codex CLI's built-in image tool (image_gen), for the styles that draw with an image generator.
+"""Prepare and accept one image from a host tool, or generate it through the Codex CLI.
 
-The library has no image model of its own. This script drives the user's Codex CLI, signed in to an account that can
-generate images. A user with another image tool (an API, a web app, their own drawings) makes the images there from
-the same prompts and saves them under the names the style's scripts expect; see core/README.md, "Image generation".
+  gen_image.py "<prompt>" --prepare --target <path> [--aspect 16:9] [--ref <image> ...] [--edit]
+      Print a JSON request for the host agent to pass to its image tool. No CLI or network required.
+  gen_image.py --accept <file|-> --target <path> [--aspect 16:9] [--ref <image> ...]
+      Validate a local result (or stdin) with Pillow and copy it unchanged to the film. See core/README.md.
 
   gen_image.py --check
-      Is the Codex CLI installed and signed in? Exit 0 if so, 4 if not. A film that needs images starts only after
-      this passes or the user has said which other tool they will use. The first real image confirms that the account
-      can generate images.
+      Check the local CLI only. Exit 0 if installed and signed in, 4 otherwise.
   gen_image.py "<prompt>" [--aspect 16:9] [--ref <image> ...] [--edit] [--out <dir>] [--name <base>]
                [--reasoning low] [--retries 1] [--timeout 480]
       Saves <out>/<name>_<date-time>.png and prints its path.
 
-What it does:
+What the CLI route does:
 - sends the prompt to `codex exec` on stdin (read-only sandbox), with every --ref image attached (-i), and an
   instruction to call image_gen once and do nothing else;
 - takes the image from Codex's own records: depending on the Codex version it is written under
@@ -34,8 +33,11 @@ import argparse
 import base64
 import glob
 import hashlib
+import io
 import json
+import math
 import os
+from pathlib import Path
 import signal
 import subprocess
 import sys
@@ -44,22 +46,20 @@ from shutil import which
 
 ONCE = ("Call image_gen exactly once. When it succeeds, reply DONE. When it fails, print the tool's error verbatim "
         "and stop. Do not run shell commands, do not look for or save files, do not print the image, do not retry.\n")
-PREAMBLE = ("Use your built-in image generation tool (image_gen) to create one image.\n" + ONCE +
-            "Any image attached with -i is a reference: match what the prompt says it is for (a character, a product, a "
-            "drawing style); never copy its composition.\n\n")
-EDIT_PREAMBLE = ("Use your built-in image generation tool (image_gen) to create one image.\n" + ONCE +
-                 "The first attached image is the image to edit: change it as described below and keep everything "
-                 "not mentioned exactly as it is. Any further attached images are references for the change (a "
-                 "character or product sheet); never copy their layout.\n\n")
+PREAMBLE = "Use your built-in image generation tool (image_gen) to create one image.\n" + ONCE
+REFERENCE = ("Any attached image is a reference: match what the prompt says it is for (a character, a product, a "
+             "drawing style); never copy its composition.\n\n")
+EDIT = ("The first attached image is the image to edit: change it as described below and keep everything "
+        "not mentioned exactly as it is. Any further attached images are references for the change (a "
+        "character or product sheet); never copy their layout.\n\n")
 ASPECT_LINE = ("Required aspect ratio: {aspect} (width:height). Pick the landscape, portrait or square size that "
                "matches it, and fill the whole frame: no black or white borders, no frame, no letterboxing.\n\n")
 
 MIN_BYTES = 8 * 1024
 POLL_SEC = 2
 ASPECT_TOL = 0.05
-OTHER_TOOL = ("Or the user makes the images with another image tool they have (an image API or app, or their own "
-              "drawings), from the same prompts and under the same file names (core/README.md, \"Image generation\"). "
-              "Without any image generator, a film in a style marked ✦ cannot start.")
+OTHER_TOOL = ("If the current chat has an image tool, use --prepare and --accept without the CLI. "
+              "Other image apps and supplied artwork also work (core/README.md, \"Image generation\").")
 NO_CODEX = ("✗ codex not found: the Codex CLI is not installed here (or not on PATH). The styles marked ✦ draw with an "
             "image generator; to use Codex, the user installs the Codex CLI, signs in to an account that can generate "
             "images (`codex login`) and runs `gen_image.py --check` again. " + OTHER_TOOL)
@@ -81,11 +81,17 @@ def codex_home():
 
 
 def check():
-    if which("codex") is None:
+    cli = which("codex")
+    if not cli:
         print(NO_CODEX, file=sys.stderr)
         return 4
-    ver = subprocess.run(["codex", "--version"], capture_output=True, text=True).stdout.strip()
-    st = subprocess.run(["codex", "login", "status"], capture_output=True, text=True)
+    try:
+        ver = subprocess.run([cli, "--version"], capture_output=True, encoding="utf-8", errors="replace",
+                             check=True, timeout=15).stdout.strip()
+        st = subprocess.run([cli, "login", "status"], capture_output=True, timeout=15)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"Codex CLI check failed: {e}. {OTHER_TOOL}", file=sys.stderr)
+        return 4
     if st.returncode != 0:
         print(NOT_SIGNED_IN.format(ver=ver or "codex"), file=sys.stderr)
         return 4
@@ -104,13 +110,57 @@ def md5(path):
 def parse_aspect(s):
     try:
         w, h = s.split(":")
-        v = float(w) / float(h)
-        if v > 0:
+        w, h = float(w), float(h)
+        v = w / h
+        if w > 0 and h > 0 and math.isfinite(v) and v > 0:
             return v
     except (ValueError, ZeroDivisionError):
         pass
     print(f"--aspect is width:height, e.g. 16:9, 2.35:1, 1:1; got {s}", file=sys.stderr)
     sys.exit(4)
+
+
+FORMATS = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP"}
+
+
+def accept(source, target, refs, want):
+    """Take only local bytes. No external fetch, image transformation or overwrite."""
+    try:
+        from PIL import Image
+    except ImportError:
+        print("--accept requires Pillow from the library's core dependencies", file=sys.stderr)
+        return 4
+    try:
+        data = sys.stdin.buffer.read() if source == "-" else Path(source).read_bytes()
+        encoded_input = data.startswith(b"data:image/")
+        if encoded_input:
+            header, encoded = data.split(b",", 1)
+            if not header.endswith(b";base64"):
+                raise ValueError("expected a base64 image data URL")
+            data = base64.b64decode(encoded.strip(), validate=True)
+        with Image.open(io.BytesIO(data), formats=("PNG", "JPEG", "WEBP")) as img:
+            img.load()
+            if img.format != FORMATS[target.suffix.lower()]:
+                raise ValueError(f"received {img.format}, choose a matching --target extension")
+            got = img.width / img.height
+        if refs and hashlib.md5(data).hexdigest() in {md5(ref) for ref in refs}:
+            raise ValueError("the result is a copy of a reference")
+    except (OSError, ValueError, Image.DecompressionBombError) as e:
+        print(f"unusable image: {e}", file=sys.stderr)
+        return 2
+    if want is not None and abs(got / want - 1) > ASPECT_TOL:
+        print(f"aspect {got:.3f} does not match {want:.3f} ± 5 %", file=sys.stderr)
+        return 3
+    try:
+        if encoded_input or source == "-" or not target.exists() or not target.samefile(source):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as f:
+                f.write(data)
+    except OSError as e:
+        print(f"cannot save image: {e}", file=sys.stderr)
+        return 4
+    print(target)
+    return 0
 
 
 def image_size(path):
@@ -157,7 +207,7 @@ def find_result(start_ts, token):
         if os.path.getmtime(f) < start_ts - 5:
             continue
         try:
-            with open(f, errors="ignore") as fh:
+            with open(f, encoding="utf-8", errors="ignore") as fh:
                 text = fh.read()
         except OSError:
             continue
@@ -188,26 +238,34 @@ def run_once(cmd, prompt, token, logpath, timeout):
     """One codex run; returns (image bytes or None, the end of Codex's output)."""
     start = time.time()
     with open(logpath, "w") as log:
-        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=log, stderr=log, text=True, start_new_session=True)
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=log, stderr=log,
+                             encoding="utf-8", start_new_session=os.name != "nt")
         try:
-            p.stdin.write(prompt)
-            p.stdin.close()
-        except BrokenPipeError:
-            pass
-        data = None
-        while time.time() - start < timeout:
-            data = find_result(start, token)
-            if data or p.poll() is not None:
-                break
-            time.sleep(POLL_SEC)
-        if p.poll() is None:
             try:
-                os.killpg(os.getpgid(p.pid), signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                p.kill()
+                with p.stdin:
+                    p.stdin.write(prompt)
+            except BrokenPipeError:
+                pass
+            data = None
+            while time.time() - start < timeout:
+                data = find_result(start, token)
+                if data or p.poll() is not None:
+                    break
+                time.sleep(POLL_SEC)
+        finally:
+            if p.poll() is None:
+                try:
+                    if os.name == "nt":  # also stop the CLI started by an npm .cmd shim
+                        subprocess.run(["taskkill.exe", "/PID", str(p.pid), "/T", "/F"],
+                                       capture_output=True, check=True, timeout=10)
+                    else:
+                        os.killpg(os.getpgid(p.pid), signal.SIGKILL)
+                except (OSError, subprocess.SubprocessError):
+                    p.kill()
+            p.wait()
     data = data or find_result(start, token)
     try:
-        with open(logpath) as f:
+        with open(logpath, encoding="utf-8", errors="replace") as f:
             tail = f.read().strip()[-800:]
         os.remove(logpath)
     except OSError:
@@ -216,9 +274,13 @@ def run_once(cmd, prompt, token, logpath, timeout):
 
 
 def main():
-    ap = Parser(description="Generate one image with the Codex CLI (see the docstring).")
+    ap = Parser(description="Use a host image tool or the Codex CLI for one film asset.")
     ap.add_argument("prompt", nargs="?")
-    ap.add_argument("--check", action="store_true", help="is the Codex CLI installed and signed in?")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="is the local Codex CLI installed and signed in?")
+    mode.add_argument("--prepare", action="store_true", help="print a JSON request for the host's image tool")
+    mode.add_argument("--accept", metavar="FILE", help="check and copy the result from a local file or '-' (stdin)")
+    ap.add_argument("--target", type=Path, help="exact film asset path for --prepare and --accept")
     ap.add_argument("--aspect", help="width:height, e.g. 16:9, 2.35:1, 1:1; stated in the prompt and checked")
     ap.add_argument("--ref", action="append", default=[], help="reference image (repeatable)")
     ap.add_argument("--edit", action="store_true", help="edit the first --ref; the others are references")
@@ -231,11 +293,18 @@ def main():
 
     if a.check:
         return check()
-    if not a.prompt:
-        ap.error("a prompt is needed (or --check)")
-    if which("codex") is None:
-        print(NO_CODEX, file=sys.stderr)
-        return 4
+    if a.prepare or a.accept is not None:
+        if not a.target or a.target.suffix.lower() not in FORMATS:
+            ap.error("--target must name a PNG, JPEG or WebP file")
+        target = a.target.absolute()
+        if a.prepare and target.exists():
+            ap.error(f"target already exists: {target}")
+        if a.accept is not None and a.prompt is not None:
+            ap.error("--accept takes a result file and no prompt")
+    elif a.target:
+        ap.error("--target needs --prepare or --accept")
+    if a.accept is None and not a.prompt:
+        ap.error("provide a prompt, --check or --accept FILE")
     want = parse_aspect(a.aspect) if a.aspect else None
     refs = [os.path.abspath(r) for r in a.ref]
     for r in refs:
@@ -246,10 +315,29 @@ def main():
         print("--edit needs the image to edit as the first --ref", file=sys.stderr)
         return 4
 
+    if a.accept is not None:
+        return accept(a.accept, target, refs, want)
+
+    brief = EDIT if a.edit else REFERENCE if refs else ""
+    if a.aspect:
+        brief += ASPECT_LINE.format(aspect=a.aspect)
+    brief += a.prompt
+    if a.prepare:
+        request = {"prompt": brief}
+        if refs:
+            request["referenced_image_paths"] = refs
+        print(json.dumps({"request": request, "target": str(target), "aspect": a.aspect}, ensure_ascii=False))
+        return 0
+
+    cli = which("codex")
+    if not cli:
+        print(NO_CODEX, file=sys.stderr)
+        return 4
+    if cli.lower().endswith((".cmd", ".bat")) and any(c in arg for arg in (a.reasoning, *refs) for c in '&|<>^%!"\r\n'):
+        ap.error("unsafe shell characters for a Windows batch launcher; use a simple path or the host tool")
     os.makedirs(a.out, exist_ok=True)
     target = os.path.abspath(os.path.join(a.out, f"{a.name}_{time.strftime('%Y%m%d-%H%M%S')}.png"))
-    head = (EDIT_PREAMBLE if a.edit else PREAMBLE) + (ASPECT_LINE.format(aspect=a.aspect) if a.aspect else "")
-    cmd = ["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "-c", f"model_reasoning_effort={a.reasoning}"]
+    cmd = [cli, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "-c", f"model_reasoning_effort={a.reasoning}"]
     for r in refs:
         cmd += ["-i", r]   # the prompt goes on stdin: -i takes several values and would swallow a prompt after it
     ref_sums = {md5(r) for r in refs}
@@ -257,7 +345,7 @@ def main():
     last, wrong = "", None
     for attempt in range(a.retries + 1):
         token = f"RUN-{os.getpid()}-{int(time.time() * 1000)}"
-        prompt = head + a.prompt + f"\n\n(job {token}; ignore this line)"
+        prompt = PREAMBLE + brief + f"\n\n(job {token}; ignore this line)"
         data, tail = run_once(cmd, prompt, token, target + ".log", a.timeout)
         if data and len(data) >= MIN_BYTES:
             with open(target, "wb") as f:
@@ -287,4 +375,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        for stream in (sys.stdout, sys.stderr):
+            stream.reconfigure(encoding="utf-8")
     sys.exit(main())

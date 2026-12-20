@@ -7,7 +7,6 @@ Every note/hit returns mono float32 @ SR; render returns stereo (N,2). Usage: se
     mix = S.render([(0, 'piano', 'C4', 1, .7, -.2), (0, 'violins', 'E5', 4, .6, .3)], 6)
 """
 import os, re, sys, json, math, glob, threading, subprocess
-from shutil import which
 from collections import OrderedDict
 try:
     import numpy as np
@@ -25,7 +24,7 @@ except ModuleNotFoundError:
     np = None
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'instruments')
-LIBRARY = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the library root (fetch.sh runs there)
+LIBRARY = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the library root (fetch.py runs there)
 INDEX = os.path.join(ROOT, 'index.json')
 _rng = np.random.default_rng(20260925) if np else None
 _lock = threading.RLock()
@@ -428,13 +427,15 @@ def _pack_file(lib):
 
 
 def _have(lib):
-    """Downloaded and unpacked. fetch.sh removes .release/<pack>.download only after unpacking, so while it is there
+    """Downloaded and unpacked. fetch.py removes .release/<pack>.download only after unpacking, so while it is there
     (a download or an unpacking still running, or cut off) the library counts as missing"""
     return (os.path.isdir(os.path.join(ROOT, lib)) and os.path.exists(INDEX)
             and not os.path.exists(os.path.join(LIBRARY, '.release', _pack_file(lib) + '.download')))
 
 
-def _fetch_cmd(libs): return ' && '.join(f'sh tools/fetch.sh instruments {l}' for l in libs)
+def _fetch_cmd(libs):
+    py = 'python' if os.name == 'nt' else 'python3'
+    return ' && '.join(f'{py} -X utf8 tools/fetch.py instruments {l}' for l in libs)
 
 
 def _mb(libs):
@@ -513,21 +514,21 @@ class _FetchLock:
 
 
 def _download(libs):
-    script = os.path.join(LIBRARY, 'tools', 'fetch.sh')
-    if not (os.path.isfile(script) and which('sh')): return 'tools/fetch.sh or sh is not available here'
+    script = os.path.join(LIBRARY, 'tools', 'fetch.py')
+    if not os.path.isfile(script): return 'tools/fetch.py is not available here'
     with _FetchLock():
         libs = [l for l in libs if not _have(l)]                 # another process may have fetched some meanwhile
         if not libs: return None
         mb = _mb(libs)
         print(f'sampler: the score needs sample libraries that are not downloaded yet: {", ".join(libs)}'
               + (f' (about {mb} MB)' if mb else '') + '. Downloading them now into core/audio/instruments/ with '
-              'tools/fetch.sh, from the "assets" release of the library on GitHub (LEMO_FETCH=0 turns this off).',
+              'tools/fetch.py, from the "assets" release of the library on GitHub (LEMO_FETCH=0 turns this off).',
               file=sys.stderr, flush=True)
         try: out = sys.stderr.fileno()                           # keep the progress off stdout, which a script may pipe
         except (AttributeError, OSError, ValueError): out = None
         for l in libs:
-            try: subprocess.run(['sh', script, 'instruments', l], cwd=LIBRARY, stdout=out)
-            except OSError as e: print(f'sampler: could not run tools/fetch.sh ({e})', file=sys.stderr)
+            try: subprocess.run([sys.executable, '-X', 'utf8', script, 'instruments', l], cwd=LIBRARY, stdout=out)
+            except OSError as e: print(f'sampler: could not run tools/fetch.py ({e})', file=sys.stderr)
     global _IDX
     _IDX = None                                                   # each pack brings a fresh index.json
     return 'the download failed'
@@ -535,7 +536,7 @@ def _download(libs):
 
 def ensure(names, fetch=None):
     """Make sure the sample libraries these instruments need are downloaded. The missing ones are named together and,
-    unless fetch=False or LEMO_FETCH=0, downloaded now with tools/fetch.sh, one pack after the other.
+    unless fetch=False or LEMO_FETCH=0, downloaded now with tools/fetch.py, one pack after the other.
     Raises RuntimeError with the commands to run by hand when a library is still missing. Returns the libraries that were missing."""
     libs = list(OrderedDict.fromkeys(lib_of(n) for n in names))
     with _lock:
@@ -564,7 +565,7 @@ class Inst:
             zs, off = _analyze(nm, _scan(nm)); idx[nm] = dict(zones=zs, octave_fix=off)
         self.zones = [dict(z, id=i) for i, z in enumerate(idx[nm]['zones'])]
         if not self.zones:
-            raise RuntimeError(f'{nm}: no samples found in {ROOT}/{self.lib}. The download looks incomplete; run again: sh tools/fetch.sh instruments {self.lib}')
+            raise RuntimeError(f'{nm}: no samples found in {ROOT}/{self.lib}. The download looks incomplete; run again: {_fetch_cmd([self.lib])}')
         self.kind, self.rel = self.spec['kind'], self.spec.get('rel', .3)
         # velocity layers → 0..1 position (ranked separately within each variant)
         groups = {}

@@ -20,7 +20,7 @@ GALLERY = 'https://lemomo-ai.github.io/lemo-opuscar/'
 
 # what the library keeps (git pathspecs); core/assets/polyhaven models are only used by demo code, which isn't bundled
 KEEP = ['AGENTS.md', 'DIRECTOR.md', 'TECHNIQUE.md', 'MY-STYLES.md', 'LICENSE', 'REUSE.toml', 'package.json', 'package-lock.json',
-        'requirements.txt', 'requirements-voice.txt', 'requirements-music.txt', 'core', 'tools/fetch.sh',
+        'requirements.txt', 'requirements-voice.txt', 'requirements-music.txt', 'core', 'tools/fetch.sh', 'tools/fetch.py',
         'tools/assets.json', 'styles/README.md', 'styles/*/STYLE.md', 'styles/*/style.json', 'styles/*/DEMO.md']
 DROP = ['core/assets/polyhaven/desk_lamp_arm_01/', 'core/assets/polyhaven/tea_set_01/', 'styles/_template/',
         # the walnut textures come from the "assets" release instead (pack `textures`): the portal's scan reads stray
@@ -89,12 +89,12 @@ EDITS = [
     ('TECHNIQUE.md',
      ' In skill mode, get the source with `sh <skill folder>/scripts/setup.sh demo <slug>`. Copied demo code often reaches the library with `../..`: replace that with `$LIB` or absolute URLs.',
      ' This edition of the plugin doesn\'t include the demo sources: read `DEMO.md` for how a demo was built and write your own code.'),
-    ('core/README.md', '| find, clone or update the library; prints `LIB=<path>` |',
+    ('core/README.md', '| find or clone the library and print `LIB=<path>` |',
      '| run by the skill\'s `scripts/setup.sh`, which copies the bundled library to its working folder; prints `LIB=<path>` |'),
     ('core/README.md', '| `… setup.sh demo <slug>` | adds one style\'s demo source and poster (to read, not to render) |\n', ''),
     ('core/README.md', '| edge-tts (Microsoft), online; same outputs as `tts.py`.',
      '| edge-tts (Microsoft), online: sends the text to Microsoft, use it only with the user\'s consent; same outputs as `tts.py`.'),
-    ('core/README.md', '(default `~/lemo-opuscar`)', '(default `~/.lemo-opuscar`)'),
+    ('core/README.md', '(default `.lemo-opuscar/` under the starting workspace when outside a checkout)', '(default `~/.lemo-opuscar`)'),
     # the portal holds a doc that names bundled font files, as a script could run them: say which fonts, not which files
     ('core/fonts/OFL.md', 'The `f0`–`f7.woff2` files are **subsets**', 'The font files in this folder are **subsets**'),
     ('core/fonts/OFL.md', '| `f0.woff2` |', '| one file (see `fonts.css`) |'),
@@ -115,20 +115,13 @@ EDITS = [
      'into a private venv in the project folder, never into the library\'s own `.venv`.'),
     ('core/audio/INSTRUMENTS.md', 'the same conventions as `sfx.py` (`SR`, `add()`, `limit()`)', 'the same conventions as sfx.py: sample rate SR, add() and limit()'),
     # the walnut textures are a pack on the "assets" release in this edition (TEXTURES)
-    ('tools/fetch.sh', 'usage: sh tools/fetch.sh voice | hdri | instruments', 'usage: sh tools/fetch.sh voice | hdri | textures | instruments'),
-    ('tools/fetch.sh', '  hdri               Poly Haven HDRIs → core/assets/polyhaven/\n',
-     '  hdri               Poly Haven HDRIs → core/assets/polyhaven/\n  textures           Poly Haven walnut veneer textures → core/assets/polyhaven/\n'),
-    ('tools/fetch.sh', '  voice|hdri) PACKS=$1 ;;', '  voice|hdri|textures) PACKS=$1 ;;'),
     ('styles/data-physical/STYLE.md', 'only the studio HDRI, `sh tools/fetch.sh hdri` (Poly Haven, CC0, 12 MB);',
      'only the studio HDRI, `sh tools/fetch.sh hdri` (Poly Haven, CC0, 12 MB), and the walnut veneer textures, `sh tools/fetch.sh textures` (Poly Haven, CC0, 7 MB);'),
     ('styles/data-physical/STYLE.md', 'The walnut veneer is in `core/assets/polyhaven/`.', 'Both unpack into `core/assets/polyhaven/`.'),
-    # tools/fetch.py is split out of fetch.sh by split_fetch(); this edition has no git checkout to pull
+    # This edition has no git checkout to pull.
     ('tools/fetch.py', '(sh tools/setup.sh, or git pull) and try again', '(update the plugin) and try again'),
     ('tools/fetch.py', '(sh tools/setup.sh, or git pull) and run this again', '(update the plugin) and run this again'),
 ]
-
-# fetch.sh runs its Python from a here-document, which the portal reads as "download and run": ship that Python as a file
-FETCH_HEREDOC = re.compile(r'^"\$PY" ((?:-X \S+ )*)- \$PACKS <<\'PY\'\n(.*?)^PY\n', re.S | re.M)   # keeps options such as -X utf8
 
 
 def die(msg):
@@ -156,7 +149,6 @@ def build(version):
         shutil.copy2(os.path.join(ROOT, f), dst)
     # the library's own setup script replaces the clone-and-update one: every guide points to it
     shutil.copy2(os.path.join(ROOT, 'tools', 'directory', 'library-setup.sh'), os.path.join(OUT, LIB, 'tools', 'setup.sh'))
-    split_fetch()
     for dirpath, _, names in os.walk(os.path.join(OUT, LIB)):
         for n in names:
             p = os.path.join(dirpath, n)
@@ -164,6 +156,14 @@ def build(version):
             s = open(p, encoding='utf-8').read()
             if SETUP_OLD in s:
                 open(p, 'w', encoding='utf-8').write(s.replace(SETUP_OLD, 'tools/setup.sh'))
+    # This separate Claude directory edition ships only its shell setup.
+    for rel, start, stop in [('TECHNIQUE.md', '### Native setup', '### Tiers'),
+                             ('core/README.md', 'For ChatGPT, Codex and PowerShell', '| Command |'),
+                             ('AGENTS.md', 'In a checkout run', 'In skill mode use')]:
+        p = os.path.join(OUT, LIB, rel)
+        s = open(p, encoding='utf-8').read()
+        i = s.index(start)
+        open(p, 'w', encoding='utf-8').write(s[:i] + s[s.index(stop, i):])
     for rel, old, new in EDITS:
         p = os.path.join(OUT, LIB, rel)
         s = open(p, encoding='utf-8').read()
@@ -214,17 +214,6 @@ def build(version):
     total = sum(os.path.getsize(os.path.join(d, n)) for d, _, ns in os.walk(OUT) for n in ns)
     count = sum(len(ns) for _, _, ns in os.walk(OUT))
     print(f'✓ directory edition {version}: {count} files, {total / 2**20:.1f} MiB → {os.path.relpath(OUT, ROOT)}/')
-
-
-def split_fetch():
-    """Move the Python that tools/fetch.sh runs from a here-document into tools/fetch.py, and run that file instead."""
-    sh = os.path.join(OUT, LIB, 'tools', 'fetch.sh')
-    s = open(sh, encoding='utf-8').read()
-    m = FETCH_HEREDOC.search(s)
-    if not m or len(FETCH_HEREDOC.findall(s)) != 1: die('tools/fetch.sh: the here-document that runs its Python is gone (update split_fetch in tools/directory.py)')
-    head = '# Downloads the asset packs named on the command line from the "assets" release; run by tools/fetch.sh.\n'
-    with open(os.path.join(OUT, LIB, 'tools', 'fetch.py'), 'w', encoding='utf-8') as f: f.write(head + m.group(2))
-    with open(sh, 'w', encoding='utf-8') as f: f.write(s[:m.start()] + '"$PY" ' + m.group(1) + 'tools/fetch.py $PACKS\n' + s[m.end():])
 
 
 def add_textures_pack():

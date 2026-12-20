@@ -18,6 +18,8 @@ The user gives a style and a topic, sometimes more (length, language, voice, mus
 
 Say it in the questions when it matters: a good Chinese voice uses Microsoft's online service (edge-tts) and needs a connection; offline, Kokoro reads Chinese but sounds plain (TECHNIQUE.md §4).
 
+Use online narration only with the user’s agreement. Without it, keep narration local.
+
 Requests that only change the plan:
 
 - **No voice, or no subtitles.** Drop those steps and say so in the treatment.
@@ -128,7 +130,7 @@ Render 6–9 key shots with the real drawing code, tiled into one sheet (`core/r
 - `<name>.srt`, when the film has narration, dialogue or subtitles; when the subtitles are burned into the picture, `subtitles_<lang>.srt` instead (desktop players load a `.srt` named like the video on top of the picture, so every line would show twice);
 - `TREATMENT.md`;
 - `CREDITS`: every third-party asset in the film (sample libraries, music, fonts, images, the voice engine) with its source and licence (TECHNIQUE.md §11);
-- the source, with a one-command `build.sh` (TECHNIQUE.md §2).
+- the source, with a one-command `build.sh` or native `build.py` (TECHNIQUE.md §2).
 
 **Tell the user**, in their language: where the project folder and the film are; that `CREDITS` lists the third-party assets in the film and their licences; and that they are responsible for the materials they use in it.
 

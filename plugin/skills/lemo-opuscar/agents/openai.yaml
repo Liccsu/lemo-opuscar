@@ -1,0 +1,4 @@
+interface:
+  display_name: "Lemo-Opuscar"
+  short_description: "Direct and render original short films in code"
+  default_prompt: "用 $lemo-opuscar 做一支 30 秒的工程蓝图风格短片，讲离心机的工作原理。"

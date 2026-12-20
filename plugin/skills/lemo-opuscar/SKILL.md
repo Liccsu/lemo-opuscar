@@ -1,24 +1,28 @@
 ---
 name: lemo-opuscar
-description: Direct and produce a short film made entirely in code, in one of the styles of the Lemo-Opuscar library (e.g. Impasto Oil Painting 油画厚涂, Watercolor Brush 水彩笔刷, Ukiyo-e 浮世绘, Satellite Briefing 卫星简报, Exploded Teardown 产品拆解). Use when the user asks for a video, film, short, promo, explainer or animation (视频、短片、动画、宣传片) in a named style, including explainers built from real material such as satellite imagery, laser scans, CAD files or archive scans (数据解说、科普、产品拆解), and new films cut from real archive footage and documents (剪辑纪实, e.g. 用档案影像剪一支新闻片); when they want a film about their own topic and haven't chosen a style (help them choose); when they want to change a style into their own, make their own style from a blank page, or use a style they saved (改风格、从空白开始、我的风格); when they start the skill without saying what they want; or when they ask which film styles there are. Not for plain editing, trimming or converting the user's existing video files.
+description: Direct and render original short films, animations, explainers, promos and documentaries in code using the Lemo-Opuscar style library. Use for choosing film styles, planning or making a film from a topic, footage or real data, and creating or reusing personal styles (视频、短片、动画、科普、剪辑纪实、选风格、改风格). Skip simple trimming, conversion and unrelated coding work.
 ---
 
 # Lemo-Opuscar
 
-The styles, guides and tools live in the Lemo-Opuscar library (github.com/lemomo-ai/lemo-opuscar). This skill fetches it and hands you over to it.
+Work in the user's language. First look for their own styles in `~/lemo-my-styles/README.md` when accessible, or in an index they provided. Keep the starting workspace and the skill directory separate. Never put user projects in the installed plugin.
 
-1. **Get the library.** Run `sh "<skill base directory>/scripts/setup.sh"`. It clones or updates the library (default `~/lemo-opuscar`; a clone the user is standing in is used as it is), lists any missing system tools (Node, ffmpeg, Python) and prints `LIB=<path>` on its last line.
-2. **Install the core tools early.** Start `sh "<skill base directory>/scripts/setup.sh" deps` right away, in the background if you can: it takes a few minutes the first time. Add `deps voice` or `deps music` later, only if the film needs them (`$LIB/TECHNIQUE.md` §1). Report missing system tools (Node, ffmpeg, Python) in your one round of questions; don't install system software yourself. A style marked ✦ also needs an image generator the user provides (`$LIB/AGENTS.md`, Workflow, Brief). Packages a style needs (its `STYLE.md` lists them) you install yourself, into the project folder.
-3. **Follow the library.** Read `$LIB/AGENTS.md` and do what it says, starting with **Start** (the user's own styles in `~/lemo-my-styles/`; when they started the skill without writing anything, the language question first, then the ways in): finding the style or making their own, the one round of questions, the treatment, production and delivery.
+## Find the guides
 
-What changes in skill mode:
+- In the packaged edition read [AGENTS.md](references/library/AGENTS.md) and [the style index](references/library/styles/README.md) relative to this skill. Use the host's skill resource reader if the package is virtual. In a checkout read `AGENTS.md` and `styles/README.md` at the repository root. For a standalone source copy without those files, resolve the library first with the preflight below. Read the chosen `styles/<slug>/STYLE.md` in full.
+- For film requests follow **Start**, **Finding the style** and **Workflow** in `AGENTS.md`. Read `DIRECTOR.md` and `TECHNIQUE.md` for production, `core/README.md` for flags and `MY-STYLES.md` for creating, adapting or reusing personal styles.
+- Use the host's question control when available or ask in plain chat and wait. When invoked without text ask “Language 语言” first with 中文 and English and allow free text. Keep the full style list in chat. Skip questions already answered. Do not start installing dependencies just to browse styles.
+- With no executable workspace, use the bundled guides to choose a style, take the brief, and write the treatment, shot timings and production source that the user wants. If a resource is unavailable, request the matching file or a workspace with this fork. Explain any rendering limits. Never claim to have run tools or produced a verified MP4 without doing so.
 
-| | |
-|---|---|
-| Project folder | `<name>/` in the folder the user started from (lowercase letters, digits, hyphens; avoid `#` and `?` in the path). Wherever the guides say `films/<name>/`, read this folder |
-| Running tools | from `$LIB`, with the project's absolute path: `cd "$LIB" && node core/render/still.mjs "<project>" 1.5 3` |
-| Library files in pages | absolute URLs: `/core/lib.js`, `/node_modules/three/…` (the project is served at `/@film/`) |
-| Library files in scripts and `build.sh` | `$LIB/…`, with `LIB=<path>` at the top of `build.sh`; never `../..` |
-| Demo source | not downloaded. `sh "<skill base directory>/scripts/setup.sh" demo <slug>`, only after your `TREATMENT.md` is written, to read its techniques; it is not meant to be rendered. An Edit & Documentary style is the exception: fetch it before the treatment to use the material tools its `STYLE.md` names in `demo/tools/` (`$LIB/AGENTS.md`, "Treatment first") |
+## Run in a writable workspace
 
-Deliver what `$LIB/DIRECTOR.md` §11 lists, in the project folder, and tell the user where it is.
+Use Python 3.11+ (`python -X utf8` on Windows, `python3` on macOS/Linux). Invoke [scripts/setup.py](scripts/setup.py) by absolute path from the starting folder. If a host provides only a virtual bundle, materialize it there with the host's supported tools before running scripts.
+
+1. Run `python "<skill>/scripts/setup.py"` for the preflight. Keep the printed absolute `LIB` as the library root. The packaged edition copies its library to a writable cache. For a standalone source skill without a library use `init` to fetch the Liccsu fork only when network access is available. Use `LEMO_OPUSCAR_HOME` for an existing local checkout or an explicit writable cache. Do not update a user's checkout or install system software.
+2. Before the single brief, report missing tools, begin `python "<skill>/scripts/setup.py" deps` for production when available and keep track of it. Add `deps voice` or `deps music` only if needed. Use the native commands in `TECHNIQUE.md` §1 wherever the guides show shell commands. For Chinese narration use offline Kokoro unless the user agrees to send the narration to Microsoft's edge-tts service. Mention needed downloads in the brief.
+3. For ✦ styles prefer an available host image tool that can return usable files. Follow `core/README.md` **Image generation**. The CLI check applies only to the CLI route. Never substitute code-drawn characters. If a storyboard is requested, show real frames and wait for approval before production.
+4. Make `films/<name>/` inside a checkout or `<name>/` in the starting workspace outside it. Write `TREATMENT.md` with three structures and a choice **before** reading any `DEMO.md` or demo source. Follow the documentary material and personal style exceptions in the guides. Use `demo <slug>` for a sparse clone. A bundle includes demo notes and documentary research tools, omitting the full demo sources and posters. Learn techniques only and direct a new film.
+5. Run render tools from `LIB` with absolute project paths. Reference `/core/` and `/node_modules/` in pages. If PATH is incomplete, use `python "<skill>/scripts/setup.py" run node …` or `run python …` from the starting workspace. Quote file paths. On Windows or without a POSIX shell provide a reproducible `build.py` using argument lists and `core/render/mux.py`.
+6. Check the actual frames, sound, duration, captions and final files per `DIRECTOR.md` §11. Return the film, requested sources and supporting files through the host's file delivery controls or local paths. Disclose missing checks. In an ephemeral workspace offer an export of confirmed personal styles instead of promising persistence. Leave no running jobs.
+
+Adapted for ChatGPT and Codex from [Lemo-Opuscar by Lemomo (LemoLab)](https://github.com/lemomo-ai/lemo-opuscar). [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
