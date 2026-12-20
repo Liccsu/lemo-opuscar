@@ -2,11 +2,13 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from tools import openai as package
@@ -63,6 +65,26 @@ class OpenAIPlugin(unittest.TestCase):
         rebuilt, market = package.build(self.root / 'other')
         self.assertEqual(old, rebuilt.read_bytes())
         self.assertEqual(market.name, self.market.name)
+
+    def test_redirected_windows_cache(self):
+        detect = runpy.run_path(str(self.skill / 'scripts/setup.py'))['use_cached_chrome']
+        manifest = self.work / 'browsers.json'
+        manifest.write_text(json.dumps({'browsers': [{'name': 'chromium-headless-shell', 'revision': '123'}]}))
+        exe = self.work / 'ms-playwright/chromium_headless_shell-123/chrome-headless-shell-win64/chrome-headless-shell.exe'
+        exe.parent.mkdir(parents=True)
+        with patch.dict(os.environ, {'LOCALAPPDATA': str(self.work / 'sandbox')}, clear=True):
+            detect(self.work, manifest)
+            self.assertNotIn('PLAYWRIGHT_CHROME', os.environ)
+            exe.touch()
+            os.environ['PLAYWRIGHT_BROWSERS_PATH'] = '0'
+            detect(self.work, manifest)
+            self.assertNotIn('PLAYWRIGHT_CHROME', os.environ)
+            del os.environ['PLAYWRIGHT_BROWSERS_PATH']
+            os.environ['PLAYWRIGHT_CHROME'] = 'custom'
+            detect(self.work, manifest)
+            self.assertEqual(os.environ.pop('PLAYWRIGHT_CHROME'), 'custom')
+            detect(self.work, manifest)
+            self.assertEqual(os.environ['PLAYWRIGHT_CHROME'], str(exe))
 
     def test_cached_copy_and_native_run(self):
         output = self.setup_call(PLAYWRIGHT_CHROME=str(self.work / 'missing-chrome'))

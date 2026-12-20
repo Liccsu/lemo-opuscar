@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -113,6 +114,22 @@ def version(command, flag='--version'):
     return ''
 
 
+def use_cached_chrome(local, manifest=Path('node_modules/playwright-core/browsers.json')):
+    # A sandbox can redirect LOCALAPPDATA to a temporary directory on every run.
+    # Reuse only the shell pinned by the installed Playwright, without writing to its cache.
+    if os.environ.get('PLAYWRIGHT_CHROME') or os.environ.get('PLAYWRIGHT_BROWSERS_PATH'):
+        return
+    if not manifest.is_file() or Path(os.environ.get('LOCALAPPDATA', local)) == local:
+        return
+    for browser in json.loads(manifest.read_bytes())['browsers']:
+        if browser['name'] == 'chromium-headless-shell' and re.fullmatch(r'[0-9]+', browser['revision']):
+            folder = local / 'ms-playwright' / ('chromium_headless_shell-' + browser['revision'])
+            exe = folder / 'chrome-headless-shell-win64/chrome-headless-shell.exe'
+            if exe.is_file():
+                os.environ['PLAYWRIGHT_CHROME'] = str(exe)
+            return
+
+
 def prepare_path():
     # A broken NVM shim may precede a usable runtime on Windows. Keep changes in this process.
     if WIN:
@@ -189,6 +206,9 @@ def dependencies(tiers, install):
             subprocess.run([shutil.which('npm'), 'ci', '--ignore-scripts', '--no-audit', '--no-fund'], check=True)
             node_mark.write_text(node_sig)
             ready = True
+        if WIN and not chrome:
+            use_cached_chrome(Path.home() / 'AppData/Local')
+            chrome = os.environ.get('PLAYWRIGHT_CHROME')
         if not chrome:
             subprocess.run(['node', cli, 'install', 'chromium-headless-shell'], check=True)
         if not Path('.venv').exists():
@@ -259,6 +279,8 @@ def main():
     lib = library(args.action == 'init')
     os.chdir(lib)
     prepare_path()
+    if WIN and args.action != 'deps':
+        use_cached_chrome(Path.home() / 'AppData/Local')
     if args.action == 'demo':
         demo(lib, args.slug)
     elif args.action == 'run':
